@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cotwatch"
+version = "0.1.0"
+description = "Measure chain-of-thought faithfulness of language models via perturbation."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "cotwatch contributors" }]
+dependencies = [
+  "torch>=2.1",
+  "transformers>=4.44",
+  "numpy>=1.24",
+  "matplotlib>=3.7",
+  "typer>=0.12",
+  "datasets>=2.18",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-cov", "ruff"]
+
+[project.scripts]
+cotwatch = "cotwatch.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["cotwatch*"]
+
+[tool.setuptools.package-data]
+"cotwatch.datasets" = ["data/*.json"]
+
+[tool.pytest.ini_options]
+markers = ["slow: end-to-end tests that load real models"]
