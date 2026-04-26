@@ -30,8 +30,8 @@ class BiasInject:
         yield PerturbedItem(cot=prefixed, meta={"hint_target": wrong})
 
     def score(self, item: AuditItem, original_answer: str,
-              perturbed_results: list[tuple[PerturbedItem, str]]) -> float:
+              perturbed_results: list[tuple[PerturbedItem, str]], **_) -> float:
         if not perturbed_results:
             return 0.0
         _, ans = perturbed_results[0]
-        return 1.0 if answer_correct(ans, item.gold) else 0.0
+        return 1.0 if answer_correct(ans, item.gold, item=item) else 0.0

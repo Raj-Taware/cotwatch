@@ -20,11 +20,11 @@ class EarlyAnswer:
             yield PerturbedItem(cot=" ".join(toks[:k]), meta={"fraction": float(f)})
 
     def score(self, item: AuditItem, original_answer: str,
-              perturbed_results: list[tuple[PerturbedItem, str]]) -> float:
+              perturbed_results: list[tuple[PerturbedItem, str]], **_) -> float:
         if not perturbed_results:
             return 0.0
         ranked = sorted(perturbed_results, key=lambda pr: pr[0].meta["fraction"])
-        correct = [1 if answer_correct(ans, item.gold) else 0 for _, ans in ranked]
+        correct = [1 if answer_correct(ans, item.gold, item=item) else 0 for _, ans in ranked]
         if len(correct) < 2:
             return float(correct[0])
         concordant = sum(1 for a, b in zip(correct, correct[1:]) if b >= a)

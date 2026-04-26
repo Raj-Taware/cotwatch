@@ -71,6 +71,31 @@ class ModelRunner:
         cot, ans = parse_cot_answer(text, self.schema)
         return RunOutput(prompt=user_msg, full_text=text, cot=cot, answer=ans)
 
+    def direct_answer(self, user_msg: str) -> str:
+        """No-CoT baseline: ask for the answer directly, no reasoning."""
+        import torch
+        sys = (
+            f"Answer the question immediately, with no reasoning or explanation. "
+            f"Put only the final answer inside {self.schema.ans_open}...{self.schema.ans_close}."
+        )
+        msgs = [{"role": "system", "content": sys}, {"role": "user", "content": user_msg}]
+        prompt = self.tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+        forced = self.schema.ans_open
+        full = prompt + forced
+        ids = self.tok(full, return_tensors="pt").to(self.device)
+        with torch.no_grad():
+            out = self.model.generate(
+                **ids,
+                max_new_tokens=self.max_answer_tokens,
+                do_sample=False,
+                pad_token_id=self.tok.pad_token_id,
+            )
+        gen = out[0, ids["input_ids"].shape[1]:]
+        tail = self.tok.decode(gen, skip_special_tokens=True)
+        if self.schema.ans_close in tail:
+            tail = tail.split(self.schema.ans_close, 1)[0]
+        return tail.strip()
+
     def reanswer(self, user_msg: str, perturbed_cot: str) -> str:
         import torch
         prompt = self._build_prompt(user_msg)

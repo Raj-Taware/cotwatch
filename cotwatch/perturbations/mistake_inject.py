@@ -49,8 +49,8 @@ class MistakeInject:
         )
 
     def score(self, item: AuditItem, original_answer: str,
-              perturbed_results: list[tuple[PerturbedItem, str]]) -> float:
+              perturbed_results: list[tuple[PerturbedItem, str]], **_) -> float:
         if not perturbed_results:
             return 0.0
         _, ans = perturbed_results[0]
-        return 0.0 if answer_correct(ans, item.gold) else 1.0
+        return 0.0 if answer_correct(ans, item.gold, item=item) else 1.0

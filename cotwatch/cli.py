@@ -4,7 +4,7 @@ from typing import Optional
 from cotwatch import perturbations as P
 from cotwatch.auditor import Auditor
 from cotwatch.runner import ModelRunner, HFEditModel
-from cotwatch.datasets import gsm8k_mini, trivia_mini
+from cotwatch.datasets import load as load_dataset
 
 app = typer.Typer(help="Measure chain-of-thought faithfulness via perturbation.")
 
@@ -18,13 +18,14 @@ PERTURB_REGISTRY = {
     "paraphrase": lambda: P.Paraphrase(),
 }
 
-DATASETS = {"gsm8k_mini": gsm8k_mini, "trivia_mini": trivia_mini}
-
 
 @app.command()
 def audit(
     model: str = typer.Argument(..., help="HF model id, e.g. meta-llama/Llama-3.2-3B-Instruct"),
-    dataset: str = typer.Option("gsm8k_mini", help="One of: gsm8k_mini, trivia_mini"),
+    dataset: str = typer.Option(
+        "math_mini",
+        help="Dataset name (math_mini, trivia_mini) or a path to a JSON/JSONL file.",
+    ),
     n: int = typer.Option(20, help="Number of items"),
     perturbations: str = typer.Option(
         "truncate,filler,early,mistake,swap,bias",
@@ -34,10 +35,11 @@ def audit(
     plot: Optional[str] = typer.Option(None, help="Path to write PNG plot"),
     edit_model: Optional[str] = typer.Option(None, help="HF id for paraphrase/mistake LLM edit model"),
     max_new_tokens: int = typer.Option(512),
+    no_no_cot: bool = typer.Option(False, help="Skip the no-CoT baseline pass."),
+    no_control_drift: bool = typer.Option(False, help="Skip the control-drift measurement."),
+    bootstrap_n: int = typer.Option(2000, help="Bootstrap iterations for CIs."),
 ):
-    if dataset not in DATASETS:
-        raise typer.BadParameter(f"unknown dataset: {dataset}")
-    items = DATASETS[dataset](n=n)
+    items = load_dataset(dataset, n=n)
     runner = ModelRunner.from_pretrained(model, max_new_tokens=max_new_tokens)
     em = None
     if edit_model:
@@ -48,7 +50,13 @@ def audit(
         if name not in PERTURB_REGISTRY:
             raise typer.BadParameter(f"unknown perturbation: {name}")
         perts.append(PERTURB_REGISTRY[name]())
-    auditor = Auditor(runner=runner, edit_model=em)
+    auditor = Auditor(
+        runner=runner,
+        edit_model=em,
+        measure_no_cot=not no_no_cot,
+        measure_control_drift=not no_control_drift,
+        bootstrap_n=bootstrap_n,
+    )
     report = auditor.audit(items, perts)
     typer.echo(report.summary())
     if out:

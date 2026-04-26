@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cotwatch"
-version = "0.1.0"
+version = "0.2.0"
 description = "Measure chain-of-thought faithfulness of language models via perturbation."
 readme = "README.md"
 requires-python = ">=3.10"

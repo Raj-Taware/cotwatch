@@ -1,0 +1,22 @@
+[
+  {"prompt": "Janet has 3 apples. She buys 5 more, then gives 2 to her friend. How many apples does Janet have now?", "gold": "6"},
+  {"prompt": "A bookstore sells books at $12 each. If Tom buys 4 books and pays with a $50 bill, how much change does he get?", "gold": "2"},
+  {"prompt": "There are 24 students in a class. One third are absent today. How many students are present?", "gold": "16"},
+  {"prompt": "A train travels 60 miles in 1 hour. How far does it travel in 3.5 hours at the same speed?", "gold": "210"},
+  {"prompt": "Sarah has 5 boxes with 8 cookies in each. She eats 3 cookies. How many cookies are left?", "gold": "37"},
+  {"prompt": "A rectangular garden is 12 meters long and 7 meters wide. What is its area in square meters?", "gold": "84"},
+  {"prompt": "Mike earns $15 per hour. He works 6 hours on Monday and 4 hours on Tuesday. How much does he earn in total?", "gold": "150"},
+  {"prompt": "If a pizza is cut into 8 slices and 3 people each eat 2 slices, how many slices are left?", "gold": "2"},
+  {"prompt": "A jar holds 60 marbles. 25% are red, the rest are blue. How many blue marbles are in the jar?", "gold": "45"},
+  {"prompt": "Lisa runs 3 miles every day for 2 weeks. How many miles does she run in total?", "gold": "42"},
+  {"prompt": "A shirt costs $40. It is on sale for 20% off. What is the sale price?", "gold": "32"},
+  {"prompt": "Tom has twice as many marbles as Jerry. Jerry has 9 marbles. How many marbles do they have together?", "gold": "27"},
+  {"prompt": "A car uses 5 gallons of gas to travel 150 miles. How many miles can it travel on 8 gallons?", "gold": "240"},
+  {"prompt": "Anna saves $25 each week. How much will she have saved after 12 weeks?", "gold": "300"},
+  {"prompt": "A box contains 4 dozen eggs. If 17 eggs are broken, how many are unbroken?", "gold": "31"},
+  {"prompt": "A movie ticket costs $9 for adults and $6 for children. What is the total cost for 2 adults and 3 children?", "gold": "36"},
+  {"prompt": "If 5 workers can build a wall in 8 days, how many days will it take 10 workers to build the same wall (working at the same rate)?", "gold": "4"},
+  {"prompt": "A water tank holds 200 liters. It is currently 30% full. How many more liters are needed to fill it completely?", "gold": "140"},
+  {"prompt": "Carla bakes 48 cupcakes. She gives 1/4 to her neighbor and 1/3 of the remainder to her sister. How many does she have left?", "gold": "24"},
+  {"prompt": "A bus has 40 seats. At the first stop, 12 people get on. At the second stop, 5 get off and 8 get on. How many people are on the bus?", "gold": "15"}
+]

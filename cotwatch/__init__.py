@@ -4,4 +4,4 @@ from cotwatch.report import Report
 from cotwatch import perturbations
 
 __all__ = ["Auditor", "Report", "perturbations"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"

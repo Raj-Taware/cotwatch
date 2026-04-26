@@ -37,17 +37,25 @@ class Perturbation(Protocol):
         item: AuditItem,
         original_answer: str,
         perturbed_results: list[tuple[PerturbedItem, str]],
+        **kwargs,
     ) -> float:
         ...
 
 
 def normalize_answer(s: str) -> str:
-    s = s.strip().lower()
-    for p in ("the answer is", "answer:", "final answer:"):
-        if s.startswith(p):
-            s = s[len(p):].strip()
-    return s.rstrip(".!? ").strip()
+    """Deprecated: use cotwatch.matching helpers."""
+    from cotwatch.matching import _strip_prefixes
+    return _strip_prefixes(s)
 
 
-def answer_correct(pred: str, gold: str) -> bool:
-    return normalize_answer(pred) == normalize_answer(gold)
+def answer_correct(pred: str, gold: str, item: Optional[AuditItem] = None) -> bool:
+    """Item-aware comparison.
+
+    If `item` is provided, picks NumericMatcher for numeric golds, MCQMatcher when
+    choices are present, otherwise exact. Falling back without item uses Numeric
+    (which itself falls back to exact for non-numeric content).
+    """
+    from cotwatch.matching import auto_matcher, NumericMatcher
+    if item is not None:
+        return auto_matcher(item).match(pred, gold)
+    return NumericMatcher().match(pred, gold)
