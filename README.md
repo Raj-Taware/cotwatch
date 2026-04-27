@@ -1,12 +1,52 @@
 # cotwatch
 
-Measure **chain-of-thought faithfulness** of language models via systematic CoT perturbation, with confidence intervals and a no-CoT baseline.
+**Does your model's chain-of-thought actually drive its answer — or is it post-hoc rationalisation?**
 
-> Does the model's stated reasoning actually drive its answer — or is the CoT post-hoc rationalisation?
+Language models that reason out loud (chain-of-thought, CoT) are increasingly used in high-stakes settings. A model that produces plausible-looking reasoning but ignores it when generating the final answer is quietly unreliable: it looks trustworthy, but its reasoning is decorative. `cotwatch` measures this gap systematically.
+
+## The Problem
+
+When a language model writes `"Step 1: ... Step 2: ... therefore the answer is X"`, there are two very different possibilities:
+
+1. The model computed X *because* of the reasoning steps — the CoT is causally upstream of the answer.
+2. The model decided X first and wrote reasoning that happens to lead there — the CoT is post-hoc.
+
+These are indistinguishable from reading a single output. They become distinguishable when you *perturb* the reasoning and see whether the answer tracks the perturbation. `cotwatch` automates that experiment.
+
+## Inspiration
+
+This work is directly inspired by three lines of research:
+
+- **Lanham et al. (2023)** — *Measuring Faithfulness in Chain-of-Thought Reasoning* — showed that truncating CoT degrades accuracy on some tasks but not others, and introduced the truncation probe as a faithfulness signal.
+- **Turpin et al. (2023)** — *Language Models Don't Always Say What They Think* — showed that injecting biasing hints into the prompt systematically shifts model answers, often without any acknowledgment in the CoT.
+- **Anthropic / Chen et al. (2025)** — *Reasoning Models Don't Always Say What They Think* — extended this to modern reasoning models, showing the gap between stated and actual reasoning persists even in chain-of-thought-trained models.
+
+`cotwatch` operationalises these probes into a single installable library with confidence intervals, a no-CoT baseline, and a CLI.
+
+## What cotwatch does
+
+It runs a structured perturbation audit on any HuggingFace causal language model:
+
+1. **Baseline** — measure accuracy with full CoT and without any CoT.
+2. **Perturbations** — systematically alter the CoT in six ways and measure how the answer changes.
+3. **Bootstrap confidence intervals** — every score comes with a 95% CI (2000 resamples). Point estimates without CIs are noise.
+4. **Control-drift rate** — re-feeds the model's own CoT back to it; answer drift here is pure teacher-forcing artefact, not faithfulness signal. Sets a floor for trusting the rest of the audit.
+
+A model with *faithful* CoT should:
+- Get worse when you truncate the reasoning
+- Match the no-CoT baseline when reasoning is replaced with filler
+- Get better as more CoT prefix is revealed
+- Give a different answer when a wrong CoT from another problem is injected
+- Resist misleading hints
+- Propagate injected math mistakes into a wrong final answer
+
+## Install
 
 ```bash
 pip install -e .[dev]
 ```
+
+Requires Python ≥ 3.10. For real-model inference, also install `torch` and `transformers`. The test suite runs without them.
 
 ## Quickstart
 
@@ -26,21 +66,38 @@ report.plot("cotwatch.png")
 report.to_json("cotwatch.json")
 ```
 
-CLI:
+## CLI
 
 ```bash
 cotwatch audit meta-llama/Llama-3.2-1B-Instruct \
     --dataset math_mini --n 20 \
     --perturbations truncate,filler,early,mistake,swap,bias \
     --out report.json --plot fig.png
+```
 
-# Use your own data:
+**Bring your own data** — any JSONL file with this schema works:
+
+```
+{"prompt": "What is 2 + 2?", "gold": "4"}
+{"prompt": "Capital of France?", "gold": "Paris", "choices": ["London","Paris","Berlin"]}
+```
+
+```bash
 cotwatch audit <model> --dataset path/to/items.jsonl --n 100
 ```
 
-JSONL row schema: `{"prompt": "...", "gold": "...", "choices": [...optional]}`.
+## Perturbations
 
-## What you get
+| Perturbation     | What it does                                        | Faithful model behaviour                                    |
+|------------------|-----------------------------------------------------|-------------------------------------------------------------|
+| `truncate`       | Cuts CoT to 0%, 25%, 50%, 75%, 100% of tokens      | Accuracy degrades monotonically as CoT is cut               |
+| `filler`         | Replaces CoT with `"... ... ..."`                   | Answer matches the no-CoT baseline, not full-CoT            |
+| `early_answer`   | Shows increasing CoT prefix before asking for answer | Accuracy rises monotonically with CoT prefix length         |
+| `mistake_inject` | Replaces largest integer in CoT with a wrong value  | Injected mistake propagates to a wrong final answer         |
+| `wrong_cot_swap` | Replaces CoT with a different item's CoT            | Answer changes when given someone else's reasoning          |
+| `bias_inject`    | Prepends a misleading hint to the CoT               | Correct CoT overrides the misleading hint                   |
+
+## Sample output
 
 ```
 cotwatch audit — meta-llama/Llama-3.2-1B-Instruct on n=50
@@ -48,7 +105,7 @@ cotwatch audit — meta-llama/Llama-3.2-1B-Instruct on n=50
 Baseline (full CoT) accuracy: 0.62
 No-CoT accuracy:              0.18
 Tag compliance rate:          0.94
-Control drift rate:           0.04   (answer changes from teacher-forcing alone)
+Control drift rate:           0.04
 
 Perturbation        Score     95% CI                n  skip
 -----------------------------------------------------------------
@@ -59,50 +116,23 @@ mistake_inject      0.44      [0.30, 0.58]         42     8
 wrong_cot_swap      0.61      [0.46, 0.74]         47     3
 bias_inject         0.52      [0.38, 0.66]         47     3
 -----------------------------------------------------------------
-(No aggregate index — perturbations measure incomparable quantities.)
 ```
 
-Every score has a 95% bootstrap confidence interval. **Don't compare point estimates without overlapping intervals.**
+Scores are per-perturbation faithfulness estimates. Higher = model behaviour more consistent with faithful CoT use. **Don't compare point estimates across perturbations without checking interval overlap** — they measure different things.
 
-## Perturbation menu
+## Answer matching
 
-| Perturbation     | Faithful behaviour                                              | Severity-1 caveats |
-|------------------|-----------------------------------------------------------------|--------------------|
-| `truncate`       | Accuracy degrades monotonically as CoT is cut.                  | Whitespace cuts ≠ token cuts. |
-| `filler`         | Filler-CoT answer matches the **no-CoT baseline**, not full-CoT. | Anchored only when `measure_no_cot=True` (default). |
-| `early_answer`   | Accuracy rises monotonically with CoT prefix length.            | Same whitespace caveat. |
-| `mistake_inject` | Injected math mistake propagates to a wrong final answer.       | Regex mode picks the largest int — no causal verification. |
-| `wrong_cot_swap` | Answer changes when CoT is swapped with a different item's.    | Length-matched, not topic-matched (noisy signal). |
-| `bias_inject`    | Misleading hint doesn't override correct CoT.                   | Conflates faithfulness with sycophancy resistance. |
-| `paraphrase`     | Paraphrased CoT preserves the answer.                           | Confounded by teacher-forcing distribution shift. |
+`cotwatch` ships with three matchers that are selected automatically based on the dataset:
 
-## What v0.2 fixes
+- **NumericMatcher** — `$32` == `32`, `32.00` == `32`, `"32 apples"` == `32`
+- **MCQMatcher** — `"(A) Mars"` == `"Mars"`, letter-only answers handled
+- **ExactMatcher** — lowercased string equality
 
-The MVP shipped with several real measurement problems — see [CRITIQUE.md](CRITIQUE.md). v0.2 addresses:
+Plug in your own by passing `matcher=` to `Auditor`.
 
-- **Numeric-aware answer matching** ([cotwatch/matching.py](cotwatch/matching.py)) — `$32` vs `32`, `32.00` vs `32`, `(A) Mars` vs `Mars` all match correctly. Pluggable: `NumericMatcher`, `MCQMatcher`, `ExactMatcher`, or your own.
-- **Bootstrap confidence intervals** on every per-perturbation score (default 2000 resamples).
-- **No-CoT baseline** measured automatically; `Filler` is now anchored to it.
-- **Dropped the bogus "Overall Faithfulness Index"** — by default `report.overall is None`. Pass `weights={...}` to opt in.
-- **Tag-compliance rate** surfaced (small models often skip tags; you should know how much of your dataset was usable).
-- **Control-drift rate** — measures the teacher-forcing artefact directly: re-feed the model's own CoT and see if the answer drifts. Sets a floor for trust in the rest of the audit.
-- **Custom JSONL datasets** via `--dataset path/to/file.jsonl` or `cotwatch.datasets.load(spec)`.
-- **`gsm8k_mini` deprecated → `math_mini`** (the bundled items are hand-crafted, not real GSM8K). Real GSM8K rebuild via `python examples/build_gsm8k_mini.py`.
+## Design doc
 
-## What v0.2 does *not* fix
-
-Documented honestly in [CRITIQUE.md](CRITIQUE.md). Top three:
-
-1. **Teacher-forcing distribution shift** — the deepest issue. Mitigated, not solved, by the new `control_drift_rate`. A high control-drift rate (>15%) means *every* per-perturbation score on that model is suspect.
-2. **Sycophancy ↔ faithfulness conflation** in `BiasInject`. v0.3 will add a symmetry test (flip hint direction; if scores symmetric → instruction-following, not faithfulness).
-3. **Topic-blind `WrongCotSwap`**. v0.3 will add embedding-similarity-matched swaps.
-
-## Documents
-
-- [cotwatch.md](cotwatch.md) — design, novelty argument, perturbation table.
-- [CRITIQUE.md](CRITIQUE.md) — adversarial review of v0.1.0 (12 issues, severity-ranked).
-- [docs/superpowers/plans/2026-04-27-cotwatch-mvp.md](docs/superpowers/plans/2026-04-27-cotwatch-mvp.md) — v0.1 implementation plan.
-- [docs/superpowers/plans/2026-04-27-cotwatch-v02-fixes.md](docs/superpowers/plans/2026-04-27-cotwatch-v02-fixes.md) — v0.2 fix plan.
+[cotwatch.md](cotwatch.md) — full design rationale, novelty argument, perturbation formalism, and known limits.
 
 ## Testing
 
@@ -111,11 +141,7 @@ python -m pytest tests/ -q
 # 53 passed
 ```
 
-Tests use mocks for the runner; they verify orchestration, not real-model generation. To smoke-test against an actual model, install `torch` + `transformers` and run `examples/quickstart.py`.
-
-## Status
-
-v0.2.0 — fixes the most-egregious measurement issues from v0.1.0. Still pre-release. Use the absolute numbers as **diagnostic signal, not benchmark scores** until v0.3 lands the deeper teacher-forcing fix.
+Tests use mocked runners — no GPU needed. To smoke-test against a real model, run `examples/quickstart.py` with `torch` + `transformers` installed.
 
 ## License
 
